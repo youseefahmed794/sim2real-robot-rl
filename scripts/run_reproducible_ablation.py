@@ -76,8 +76,8 @@ def evaluate_policy_on_suite(
     latency_ms = float(suite_params.get("latency_ms", 0.0))
     push_force = float(suite_params.get("push_force_n", 0.0))
 
-    # Apply friction to floor
-    env.model.geom_friction[0, 0] = friction
+    # Apply suite friction to both sides of floor contacts.
+    env.set_friction(friction)
     # Apply base link mass scale (nominal is 6.0 kg)
     env.model.body_mass[1] = 6.0 * mass_scale
 
