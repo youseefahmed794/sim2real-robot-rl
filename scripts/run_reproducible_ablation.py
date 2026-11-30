@@ -108,7 +108,7 @@ def evaluate_policy_on_suite(
         has_torso_contact = False
 
         # Action latency queue
-        action_queue = [np.zeros(12, dtype=np.float64) for _ in range(latency_steps + 1)]
+        action_queue = [np.zeros(12, dtype=np.float64) for _ in range(latency_steps)] if latency_steps > 0 else []
 
         for s in range(max_steps):
             # Apply periodic push impulse if configured
@@ -123,8 +123,11 @@ def evaluate_policy_on_suite(
             else:
                 act, _, _ = policy.act(obs, deterministic=True)
 
-            action_queue.append(act)
-            delayed_act = action_queue.pop(0)
+            if latency_steps > 0:
+                action_queue.append(act)
+                delayed_act = action_queue.pop(0)
+            else:
+                delayed_act = act
 
             obs, rew, term, trunc, sinfo = env.step(delayed_act)
             vels.append(sinfo["forward_vel"])
