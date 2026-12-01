@@ -1,0 +1,66 @@
+{
+  "baseline": {
+    "mujoco_version": "3.17.0",
+    "cases": [
+      {
+        "requested_friction": 0.15,
+        "contact_samples": 134,
+        "minimum_effective_friction": 0.8,
+        "maximum_effective_friction": 0.8,
+        "all_contacts_match_requested": false,
+        "environment_steps": 40
+      }
+    ],
+    "training_executed": false,
+    "policy": "zero action",
+    "scope": "Effective floor-contact friction in the existing evaluation function only."
+  },
+  "candidate": {
+    "mujoco_version": "3.17.0",
+    "cases": [
+      {
+        "requested_friction": 0.15,
+        "contact_samples": 142,
+        "minimum_effective_friction": 0.15,
+        "maximum_effective_friction": 0.15,
+        "all_contacts_match_requested": true,
+        "environment_steps": 40
+      },
+      {
+        "requested_friction": 0.4,
+        "contact_samples": 132,
+        "minimum_effective_friction": 0.4,
+        "maximum_effective_friction": 0.4,
+        "all_contacts_match_requested": true,
+        "environment_steps": 40
+      },
+      {
+        "requested_friction": 0.8,
+        "contact_samples": 134,
+        "minimum_effective_friction": 0.8,
+        "maximum_effective_friction": 0.8,
+        "all_contacts_match_requested": true,
+        "environment_steps": 40
+      },
+      {
+        "requested_friction": 1.4,
+        "contact_samples": 134,
+        "minimum_effective_friction": 1.4,
+        "maximum_effective_friction": 1.4,
+        "all_contacts_match_requested": true,
+        "environment_steps": 40
+      }
+    ],
+    "training_executed": false,
+    "policy": "zero action",
+    "scope": "Effective floor-contact friction in the existing evaluation function only."
+  },
+  "diagnostic_baseline_commit": "522fbe7d2c41cc69b74eb30b8311fac878f04ac1",
+  "production_files_sha256": {
+    "scripts/run_reproducible_ablation.py": "64f8f98785857f66b36a9491cf93e95a5e63ee305944d820121a0364944c0cb8",
+    "sim2real_rl/envs/mujoco_env.py": "2adc0d1a3562cd8caaec37c8912bf973599f3c469383066ec1c49ea1cdb02460"
+  },
+  "full_test_suite_passed": 69,
+  "new_contact_regression_cases_passed": 5,
+  "training_experiment_executed": false
+}

@@ -1,0 +1,209 @@
+{
+  "baseline": {
+    "cases": [
+      {
+        "requested_latency_ms": 0.0,
+        "control_dt_seconds": 0.008,
+        "requested_delay_steps": 0,
+        "commanded_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "applied_first_axis": [
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5
+        ],
+        "expected_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "matches_requested_delay": false,
+        "matches_one_extra_step": true
+      },
+      {
+        "requested_latency_ms": 8.0,
+        "control_dt_seconds": 0.008,
+        "requested_delay_steps": 1,
+        "commanded_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "applied_first_axis": [
+          0.0,
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4
+        ],
+        "expected_first_axis": [
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5
+        ],
+        "matches_requested_delay": false,
+        "matches_one_extra_step": true
+      },
+      {
+        "requested_latency_ms": 16.0,
+        "control_dt_seconds": 0.008,
+        "requested_delay_steps": 2,
+        "commanded_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "applied_first_axis": [
+          0.0,
+          0.0,
+          0.0,
+          0.1,
+          0.2,
+          0.3
+        ],
+        "expected_first_axis": [
+          0.0,
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4
+        ],
+        "matches_requested_delay": false,
+        "matches_one_extra_step": true
+      }
+    ],
+    "training_executed": false,
+    "scope": "Action ordering at the evaluator-to-environment interface.",
+    "timing_basis": "Discrete control steps, not measured wall-clock transport latency."
+  },
+  "candidate": {
+    "cases": [
+      {
+        "requested_latency_ms": 0.0,
+        "control_dt_seconds": 0.008,
+        "requested_delay_steps": 0,
+        "commanded_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "applied_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "expected_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "matches_requested_delay": true,
+        "matches_one_extra_step": false
+      },
+      {
+        "requested_latency_ms": 8.0,
+        "control_dt_seconds": 0.008,
+        "requested_delay_steps": 1,
+        "commanded_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "applied_first_axis": [
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5
+        ],
+        "expected_first_axis": [
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5
+        ],
+        "matches_requested_delay": true,
+        "matches_one_extra_step": false
+      },
+      {
+        "requested_latency_ms": 16.0,
+        "control_dt_seconds": 0.008,
+        "requested_delay_steps": 2,
+        "commanded_first_axis": [
+          0.1,
+          0.2,
+          0.3,
+          0.4,
+          0.5,
+          0.6
+        ],
+        "applied_first_axis": [
+          0.0,
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4
+        ],
+        "expected_first_axis": [
+          0.0,
+          0.0,
+          0.1,
+          0.2,
+          0.3,
+          0.4
+        ],
+        "matches_requested_delay": true,
+        "matches_one_extra_step": false
+      }
+    ],
+    "training_executed": false,
+    "scope": "Action ordering at the evaluator-to-environment interface.",
+    "timing_basis": "Discrete control steps, not measured wall-clock transport latency."
+  },
+  "diagnostic_baseline_commit": "71d4bcc81a07e9fb4b67609fbc863f66376c3726",
+  "production_files_sha256": {
+    "scripts/run_reproducible_ablation.py": "8212ff434d9cc6087d41b4126ca402844dda41f3f7f5c233d0b2cee59fd3f2b6"
+  },
+  "full_test_suite_passed": 72,
+  "new_latency_regression_cases_passed": 3,
+  "training_experiment_executed": false
+}

@@ -76,8 +76,8 @@ def evaluate_policy_on_suite(
     latency_ms = float(suite_params.get("latency_ms", 0.0))
     push_force = float(suite_params.get("push_force_n", 0.0))
 
-    # Apply friction to floor
-    env.model.geom_friction[0, 0] = friction
+    # Apply suite friction to both sides of floor contacts.
+    env.set_friction(friction)
     # Apply base link mass scale (nominal is 6.0 kg)
     env.model.body_mass[1] = 6.0 * mass_scale
 
@@ -90,7 +90,9 @@ def evaluate_policy_on_suite(
     foot_ids = set(env.foot_geom_ids)
 
     ep_distances = []
-    ep_tracking_errors = []
+    velocity_squared_error_sum = 0.0
+    body_velocity_sum = 0.0
+    velocity_sample_count = 0
     ep_cots = []
     ep_survival_times = []
     ep_survived = []
@@ -108,7 +110,7 @@ def evaluate_policy_on_suite(
         has_torso_contact = False
 
         # Action latency queue
-        action_queue = [np.zeros(12, dtype=np.float64) for _ in range(latency_steps + 1)]
+        action_queue = [np.zeros(12, dtype=np.float64) for _ in range(latency_steps)] if latency_steps > 0 else []
 
         for s in range(max_steps):
             # Apply periodic push impulse if configured
@@ -123,8 +125,11 @@ def evaluate_policy_on_suite(
             else:
                 act, _, _ = policy.act(obs, deterministic=True)
 
-            action_queue.append(act)
-            delayed_act = action_queue.pop(0)
+            if latency_steps > 0:
+                action_queue.append(act)
+                delayed_act = action_queue.pop(0)
+            else:
+                delayed_act = act
 
             obs, rew, term, trunc, sinfo = env.step(delayed_act)
             vels.append(sinfo["forward_vel"])
@@ -151,7 +156,12 @@ def evaluate_policy_on_suite(
         survived = evaluate_survival(has_torso_contact, dist, min_distance_threshold=0.5)
 
         ep_distances.append(dist)
-        ep_tracking_errors.append(abs(mean_v - cmd_vel[0]))
+        velocity_samples = np.asarray(vels, dtype=np.float64)
+        velocity_squared_error_sum += float(np.sum(
+            (velocity_samples - cmd_vel[0]) ** 2
+        ))
+        body_velocity_sum += float(np.sum(velocity_samples))
+        velocity_sample_count += len(vels)
         ep_cots.append(cot)
         ep_survival_times.append(len(vels) * dt)
         ep_survived.append(1.0 if survived else 0.0)
@@ -160,10 +170,25 @@ def evaluate_policy_on_suite(
     valid_cots = [c for c in ep_cots if not math.isnan(c)]
     mean_cot = float(np.mean(valid_cots)) if valid_cots else float("nan")
 
+    if velocity_sample_count == 0:
+        raise ValueError("Velocity metrics require at least one control step")
+    body_velocity_rmse = float(math.sqrt(
+        velocity_squared_error_sum / velocity_sample_count
+    ))
+
     return {
         "fall_rate": float(ep_falls / num_episodes),
         "survival_rate": float(np.mean(ep_survived)),
-        "mean_tracking_rmse": float(np.sqrt(np.mean(np.array(ep_tracking_errors) ** 2))),
+        "mean_tracking_rmse": body_velocity_rmse,
+        "velocity_metrics_schema_version": 2,
+        "body_forward_velocity_rmse_m_s": body_velocity_rmse,
+        "mean_body_forward_velocity_m_s": float(
+            body_velocity_sum / velocity_sample_count
+        ),
+        "mean_world_x_velocity_m_s": float(
+            np.sum(ep_distances) / np.sum(ep_survival_times)
+        ),
+        "velocity_sample_count": velocity_sample_count,
         "mean_distance": float(np.mean(ep_distances)),
         "mean_survival_time": float(np.mean(ep_survival_times)),
         "mean_cot": mean_cot,
@@ -340,14 +365,9 @@ def generate_markdown_report(commit_hash, suites, baseline_res, nominal_res, dr_
             f.write(f"| **{s_name}** | PPO (With DR, 3 seeds) | {surv_m*100:.1f}±{surv_s*100:.1f}% | {dist_m:+.2f}±{dist_s:.2f} m | {rmse_m:.3f}±{rmse_s:.3f} | {cot_str} |\n")
 
         f.write("\n---\n\n")
-        f.write("## 2. Key Empirical Findings & Negative Results\n\n")
-        f.write("1. **PPO Locomotion Learning Gate**: Pure continuous PPO trained from scratch on CPU MuJoCo with 50k–100k steps failed to discover an active forward walking limit cycle. The policy converged to a conservative standing posture (mean velocity ~0.0 m/s), resulting in 0% survival (under the strict metric requiring forward progress >= 0.5m) and NaN Cost of Transport.\n")
-        f.write("2. **Domain Randomization Impact**: Because PPO did not learn forward locomotion under nominal physics, training with Domain Randomization did not improve velocity tracking. Both Condition A and Condition B exhibited ~0.50 m/s tracking RMSE.\n")
-        f.write("3. **Classical Trot Gait Effectiveness**: In contrast to learned PPO, the tuned analytical trotting controller achieved consistent forward locomotion (+0.24 m/s on nominal, CoT = 1.03), maintained 100% survival across high friction and heavy payload suites, but suffered significant forward slippage on the held-out low-friction suite (mu = 0.15).\n\n")
-
-        f.write("## 3. Limitations & Future Directions\n\n")
-        f.write("- **Compute Budget Constraints**: Training quadruped locomotion from scratch typically requires 50M+ environment transitions using GPU-accelerated simulators (Isaac Gym, MuJoCo MJX, or Genesis). CPU-bound training with 50k steps is insufficient for blind gait discovery.\n")
-        f.write("- **Prior Guidance**: Future work should explore Residual Reinforcement Learning or Teacher-Student imitation, where the RL policy modulates an underlying cyclic gait generator rather than learning 12-DOF coordination from scratch.\n")
+        f.write("## 2. Interpretation and validation scope\n\n")
+        f.write("This table contains measurements from this execution. No learning, DR advantage, or compute-budget conclusion is generated automatically. Inspect optimizer-update evidence, checkpoint provenance, termination/truncation handling, and paired evaluation results before drawing conclusions.\n\n")
+        f.write("Historical NumPy PPO outputs predate the optimizer repair and cannot support learning claims. See PPO_REPAIR.md. This is simulation evidence only; no physical hardware transfer is established.\n")
 
     print(f"Generated formal ablation report: {report_path}")
 

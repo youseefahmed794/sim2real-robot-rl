@@ -1,0 +1,187 @@
+{
+  "velocity_metrics_schema_version": 2,
+  "baseline_diagnostic": {
+    "fixtures": [
+      {
+        "fixture": "steady_tracking",
+        "body_forward_samples_m_s": [
+          0.5,
+          0.5
+        ],
+        "reported_mean_tracking_rmse": 0.0,
+        "expected_per_step_body_forward_rmse_m_s": 0.0,
+        "mean_body_forward_velocity_m_s": 0.5,
+        "world_x_progress_velocity_m_s": 0.5,
+        "world_forward_velocity_metric_exported": false
+      },
+      {
+        "fixture": "oscillation_with_correct_mean",
+        "body_forward_samples_m_s": [
+          0.0,
+          1.0
+        ],
+        "reported_mean_tracking_rmse": 0.0,
+        "expected_per_step_body_forward_rmse_m_s": 0.5,
+        "mean_body_forward_velocity_m_s": 0.5,
+        "world_x_progress_velocity_m_s": 0.5,
+        "world_forward_velocity_metric_exported": false
+      },
+      {
+        "fixture": "body_forward_without_world_x_progress",
+        "body_forward_samples_m_s": [
+          0.5,
+          0.5
+        ],
+        "reported_mean_tracking_rmse": 0.0,
+        "expected_per_step_body_forward_rmse_m_s": 0.0,
+        "mean_body_forward_velocity_m_s": 0.5,
+        "world_x_progress_velocity_m_s": 0.0,
+        "world_forward_velocity_metric_exported": false
+      }
+    ],
+    "rmse_cancellation_defect_reproduced": true,
+    "body_velocity_and_world_progress_distinction_demonstrated": true,
+    "method": "Controlled observations and positions passed through the actual evaluator.",
+    "physics_dynamics_validated": false,
+    "training_executed": false,
+    "production_code_modified": false
+  },
+  "candidate": {
+    "baseline_commit": "fc130c523b01db60354bc26d09c3015ccb6f027c",
+    "fixtures": [
+      {
+        "body_forward_samples_m_s": [
+          [
+            0.5,
+            0.5
+          ]
+        ],
+        "world_x_velocity_samples_m_s": [
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "measured_metrics": {
+          "mean_tracking_rmse": 0.0,
+          "body_forward_velocity_rmse_m_s": 0.0,
+          "mean_body_forward_velocity_m_s": 0.5,
+          "mean_world_x_velocity_m_s": 0.0,
+          "velocity_sample_count": 2,
+          "velocity_metrics_schema_version": 2
+        },
+        "controlled_fixture_only": true
+      },
+      {
+        "body_forward_samples_m_s": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "world_x_velocity_samples_m_s": [
+          [
+            0.0,
+            1.0
+          ]
+        ],
+        "measured_metrics": {
+          "mean_tracking_rmse": 0.5,
+          "body_forward_velocity_rmse_m_s": 0.5,
+          "mean_body_forward_velocity_m_s": 0.5,
+          "mean_world_x_velocity_m_s": 0.5,
+          "velocity_sample_count": 2,
+          "velocity_metrics_schema_version": 2
+        },
+        "controlled_fixture_only": true
+      },
+      {
+        "body_forward_samples_m_s": [
+          [
+            -0.5,
+            -0.5
+          ]
+        ],
+        "world_x_velocity_samples_m_s": [
+          [
+            -0.5,
+            -0.5
+          ]
+        ],
+        "measured_metrics": {
+          "mean_tracking_rmse": 1.0,
+          "body_forward_velocity_rmse_m_s": 1.0,
+          "mean_body_forward_velocity_m_s": -0.5,
+          "mean_world_x_velocity_m_s": -0.5,
+          "velocity_sample_count": 2,
+          "velocity_metrics_schema_version": 2
+        },
+        "controlled_fixture_only": true
+      },
+      {
+        "body_forward_samples_m_s": [
+          [
+            0.5,
+            0.5
+          ]
+        ],
+        "world_x_velocity_samples_m_s": [
+          [
+            0.5,
+            0.5
+          ]
+        ],
+        "measured_metrics": {
+          "mean_tracking_rmse": 0.0,
+          "body_forward_velocity_rmse_m_s": 0.0,
+          "mean_body_forward_velocity_m_s": 0.5,
+          "mean_world_x_velocity_m_s": 0.5,
+          "velocity_sample_count": 2,
+          "velocity_metrics_schema_version": 2
+        },
+        "controlled_fixture_only": true
+      },
+      {
+        "body_forward_samples_m_s": [
+          [
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ],
+        "world_x_velocity_samples_m_s": [
+          [
+            0.0
+          ],
+          [
+            0.5,
+            0.5,
+            0.5
+          ]
+        ],
+        "measured_metrics": {
+          "mean_tracking_rmse": 0.25,
+          "body_forward_velocity_rmse_m_s": 0.25,
+          "mean_body_forward_velocity_m_s": 0.375,
+          "mean_world_x_velocity_m_s": 0.375,
+          "velocity_sample_count": 4,
+          "velocity_metrics_schema_version": 2
+        },
+        "controlled_fixture_only": true
+      }
+    ],
+    "physics_dynamics_validated": false,
+    "training_executed": false
+  },
+  "full_tests_passed": 77,
+  "velocity_regression_cases_passed": 5,
+  "original_oscillation_regression_failed_as_expected": true,
+  "tested_source_files_sha256": {
+    "scripts/run_reproducible_ablation.py": "ba8b08dda084ddb4925a14c626c96eb97603c5ff1e7806f2f2440c9d794eb7ec",
+    "test/test_evaluation_velocity_metrics.py": "ae1bc2ed0462307a1305b8f8c0db809e65e8fdc4a3800e76b756bfe8c7aeabee"
+  },
+  "cot_calculation_changed": false
+}
