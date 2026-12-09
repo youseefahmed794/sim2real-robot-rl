@@ -4,9 +4,9 @@
 > The historical NumPy PPO path calculated losses without updating weights.
 > Its saved PPO/Domain Randomization tables are retained as historical output;
 > learning, compute-budget, and DR-effect conclusions from those runs are withdrawn.
-> The repaired PyTorch path passes 64 tests and a bounded contextual-bandit learning
+> The repaired PyTorch path passes 77 tests and a bounded contextual-bandit learning
 > gate in the isolated candidate. Corrected locomotion and hardware transfer remain
-> unvalidated. See [repair scope and reproduction](docs/PPO_REPAIR.md).
+> unvalidated. See [repair scope and reproduction](docs/PPO_REPAIR.md) and the [verification guide](docs/VERIFICATION.md).
 
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?logo=python)](https://python.org)
@@ -98,7 +98,7 @@ Development is structured into daily verified milestones:
 | **Day 3** | **PPO Policy & Rollout Buffer** | 🚀 **Completed** | Actor-Critic networks, vectorized GAE buffer, clipped surrogate loss |
 | **Day 4** | **Native MuJoCo Physics & Domain Randomization** | 🚀 **Completed** | Official `mujoco` 3.17 engine, standing equilibrium, mass/friction randomization, latency queue |
 | **Day 5** | **Analytical baseline and historical evaluation** | Historical PPO conclusions withdrawn | Saved outputs retained; corrected locomotion/DR evaluation pending |
-| **Day 6** | **Algorithm verification** | Verified locally on the isolated repair | 64 tests and a contextual-bandit learning gate; coverage has not been remeasured |
+| **Day 6** | **Algorithm verification** | Verified locally on the isolated repair | 77 tests and a contextual-bandit learning gate; coverage has not been remeasured |
 | **Day 7** | **ROS 2 Real-Time Inference** | ⏳ Planned | ROS 2 Jazzy node, real-time loop, TorchScript/ONNX export |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed architectural specifications.
