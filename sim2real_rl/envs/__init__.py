@@ -13,9 +13,6 @@ from sim2real_rl.envs.rewards import (
     RewardConfig,
     RewardManager,
 )
-from sim2real_rl.envs.mujoco_env import (
-    MuJoCoQuadrupedEnv,
-)
 from sim2real_rl.envs.physics_engine import (
     PhysicsConfig,
     QuadrupedPhysicsEngine,
@@ -28,7 +25,7 @@ from sim2real_rl.envs.quadruped_env import (
     QuadrupedEnv,
 )
 
-# Optional Gymnasium registration
+# Optional Gymnasium registration (entry_point strings stay lazy until gym.make)
 try:
     import gymnasium as gym
     if "QuadrupedLocomotion-v0" not in gym.envs.registry:
@@ -45,6 +42,14 @@ try:
         )
 except Exception:
     pass
+
+
+def __getattr__(name: str):
+    if name == "MuJoCoQuadrupedEnv":
+        from sim2real_rl.envs.mujoco_env import MuJoCoQuadrupedEnv
+        return MuJoCoQuadrupedEnv
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "TerrainType",

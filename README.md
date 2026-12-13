@@ -1,14 +1,19 @@
 # 🦿 Sim-to-Real RL for Dynamic Quadruped Locomotion (PPO + Domain Randomization)
 
+> [!IMPORTANT]
+> The historical NumPy PPO path calculated losses without updating weights; learning and DR conclusions from those early runs remain withdrawn.
+> The repaired PyTorch PPO & MuJoCo evaluation stack passes **114 automated tests**, a contextual-bandit learning gate, and a seeded 3-axis evaluation of **velocity/heading tracking, `0–40 ms` discrete action latency, and 6 held-out domain-randomization suites** ([docs/TRACKING_LATENCY_DR_EVALUATION.md](docs/TRACKING_LATENCY_DR_EVALUATION.md)). All measurements are simulation-only (`mujoco 3.17.0`); physical hardware transfer is unvalidated. See [PPO repair](docs/PPO_REPAIR.md) and [verification guide](docs/VERIFICATION.md).
+
+
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?logo=python)](https://python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C?logo=pytorch)](https://pytorch.org)
 [![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy_Jalisco-3498db?logo=ros)](https://docs.ros.org/en/jazzy/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Development Status](https://img.shields.io/badge/Status-Day%206%20MuJoCo%20%26%20Ablations%20Completed-brightgreen.svg)](docs/ROADMAP.md)
-[![Tests](https://img.shields.io/badge/Tests-54%20passed%2C%200%20skipped%20%7C%2089%25%20coverage-brightgreen)](https://github.com/youseefahmed794/sim2real-robot-rl)
+[![Development Status](https://img.shields.io/badge/Status-Research%20prototype-blue)](docs/ROADMAP.md)
+[![PPO repair CI](https://github.com/youseefahmed794/sim2real-robot-rl/actions/workflows/ppo.yml/badge.svg)](https://github.com/youseefahmed794/sim2real-robot-rl/actions/workflows/ppo.yml)
 [![Physics](https://img.shields.io/badge/Physics-MuJoCo%203.17-blue)](https://mujoco.org)
 
-A production-grade, research-oriented **Sim-to-Real Reinforcement Learning framework** for dynamic legged robot locomotion. Designed to train agile, robust locomotion policies on a 12-DOF quadruped robot and transfer zero-shot to physical systems via comprehensive **Domain Randomization**, observation delay compensation, and a real-time ROS 2 deployment pipeline.
+A research prototype for quadruped locomotion simulation, analytical gait baselines, and PPO algorithm development. The current repair validates differentiable PPO updates on a controlled task. ROS 2 deployment and physical Sim-to-Real transfer remain development goals.
 
 Developed by **[Youseef Abdel Tawwab](https://github.com/youseefahmed794)** as part of the [Robotics & Embodied AI Graduate Portfolio Roadmap](https://github.com/youseefahmed794).
 
@@ -40,7 +45,7 @@ Deploying reinforcement learning policies trained in simulation directly to phys
 This project addresses these fundamental gaps through:
 - **Massive Dynamics Randomization**: Joint damping, link mass ($\pm 15\%$), ground friction ($\mu \in [0.2, 1.2]$), and push disturbances.
 - **Latency Emulation Buffer**: Training with randomized observation history queues to build latency-invariant policies.
-- **Comparative Baseline**: Direct benchmarking against a classical Model Predictive Control (Convex MPC) framework.
+- **Comparative Baseline**: An analytical inverse-kinematics trot controller; no convex MPC baseline is claimed.
 
 ---
 
@@ -88,8 +93,8 @@ Development is structured into daily verified milestones:
 | **Day 2** | **Gymnasium Locomotion Env** | 🚀 **Completed** | 48-dim state, 12-dim action, multi-reward decomposition, terrain generator |
 | **Day 3** | **PPO Policy & Rollout Buffer** | 🚀 **Completed** | Actor-Critic networks, vectorized GAE buffer, clipped surrogate loss |
 | **Day 4** | **Native MuJoCo Physics & Domain Randomization** | 🚀 **Completed** | Official `mujoco` 3.17 engine, standing equilibrium, mass/friction randomization, latency queue |
-| **Day 5** | **Analytical Trot Baseline & Sim-to-Real Ablations** | 🚀 **Completed** | Closed-form IK trotting baseline, multi-seed training ($N=3$), stress testing on 4 OOD environments |
-| **Day 6** | **Automated Testing & Verification** | 🚀 **Completed** | 46 tests passed (0 skipped, 0 failed), 89% statement coverage (896/1004 statements) |
+| **Day 5** | **Tracking Trot & Seeded 3-Axis Evaluation** | ✅ **Verified in MuJoCo** | Onboard `TrackingTrotController`, `0–40 ms` latency sweep, 6-suite DR benchmark ([report](docs/TRACKING_LATENCY_DR_EVALUATION.md)) |
+| **Day 6** | **Algorithm & Protocol Verification** | ✅ **114 Tests Passing** | PyTorch PPO repair, time-limit bootstrap, 4-axis DR parity, contextual-bandit gate ([guide](docs/VERIFICATION.md)) |
 | **Day 7** | **ROS 2 Real-Time Inference** | ⏳ Planned | ROS 2 Jazzy node, real-time loop, TorchScript/ONNX export |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed architectural specifications.
@@ -113,49 +118,39 @@ We formulate locomotion as an infinite-horizon discounted Markov Decision Proces
 
 ---
 
-## 📊 Empirical Sim-to-Sim Ablation & Classical Baseline
+## 📊 Seeded Sim-to-Sim Benchmark: Tracking, Latency & Domain Randomization
+
+Full provenance, optimizer-step logs, velocity profiles (`0.00–0.60 m/s` + mid-run stop), and `0–40 ms` discrete latency curves are documented in **[docs/TRACKING_LATENCY_DR_EVALUATION.md](docs/TRACKING_LATENCY_DR_EVALUATION.md)** and **[docs/evaluation/tracking_latency_dr_benchmark.json](docs/evaluation/tracking_latency_dr_benchmark.json)**.
 
 > [!IMPORTANT]
-> **Sim-to-Sim Verification Only**: These benchmarks evaluate numerical robustness and domain generalization within the native **MuJoCo 3.17** rigid-body physics simulator. **No hardware was used**, and these results do not claim zero-shot hardware transfer.
+> **Sim-to-Sim Verification Only**: These benchmarks evaluate numerical robustness and domain generalization within the native **MuJoCo 3.17.0** rigid-body physics simulator using Schema-2 per-step body-frame velocity RMSE and repaired bilateral `set_friction`. **No physical hardware was used**, and zero-shot physical transfer is not claimed.
 
-All evaluations follow the strict evaluation protocol defined in [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`configs/eval_suites.yaml`](configs/eval_suites.yaml), where all held-out stress suites lie strictly outside training bounds (verified via automated regression test `test_eval_protocol.py`). Raw execution logs are preserved in [`results/ablation_raw_metrics.json`](results/ablation_raw_metrics.json).
+All evaluations follow [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`configs/eval_suites.yaml`](configs/eval_suites.yaml), where every held-out stress parameter lies strictly outside training bounds (enforced by `test/test_eval_protocol.py`). Raw metrics are stored in [`results/ablation_raw_metrics.json`](results/ablation_raw_metrics.json).
 
-### Evaluation Setup (50 Episodes Per Suite, Fixed Seeds 1000–1049)
+### Evaluation Setup (`50` Episodes/Suite, Fixed Seeds `1000–1049`, `500` Steps = `4.0 s` @ `0.50 m/s`)
 - **Nominal** (In-distribution): $\mu = 0.80$, base mass $6.0\,\text{kg}$, $0\,\text{ms}$ delay, $0\,\text{N}$ push.
 - **Low Friction** (Held-out): $\mu = 0.15$ ($< 0.40$ training min).
 - **High Friction** (Held-out): $\mu = 1.40$ ($> 1.00$ training max).
 - **Heavy Payload** (Held-out): Base mass $+30\%$ ($> +15\%$ training max).
-- **High Latency** (Held-out): $40\,\text{ms}$ delay ($> 10\,\text{ms}$ training max).
-- **Strong Push** (Held-out): $30\,\text{N}$ lateral impulse ($> 15\,\text{N}$ training max).
+- **High Latency** (Held-out): $40\,\text{ms}$ / $5$-step action delay ($> 10\,\text{ms}$ training max).
+- **Strong Push** (Held-out): $30\,\text{N}$ periodic impulse ($> 15\,\text{N}$ training max).
 
-### Quantitative Multi-Seed Benchmark Results (Mean ± Std Across Seeds)
+### Held-Out Domain-Randomization Summary (`4.0 s` Suites, Mean ± Std Across Seeds)
 
-| Suite | Method | Survival Rate | Distance (m) | Tracking RMSE (m/s) | CoT |
-|---|---|:---:|:---:|:---:|:---:|
-| **nominal** | Tuned Trot Baseline | **100.0%** | $+0.94\,\text{m}$ | $0.274$ | **1.22** |
-| **nominal** | PPO (Nominal, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **nominal** | PPO (With DR, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **low_friction** | Tuned Trot Baseline | **100.0%** | $+0.94\,\text{m}$ | $0.274$ | **1.22** |
-| **low_friction** | PPO (Nominal, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **low_friction** | PPO (With DR, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **high_friction** | Tuned Trot Baseline | $64.0\%$ | $+0.57\,\text{m}$ | $0.356$ | $2.20$ |
-| **high_friction** | PPO (Nominal, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **high_friction** | PPO (With DR, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **heavy_payload** | Tuned Trot Baseline | **100.0%** | $+0.64\,\text{m}$ | $0.341$ | $2.03$ |
-| **heavy_payload** | PPO (Nominal, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **heavy_payload** | PPO (With DR, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **high_latency** | Tuned Trot Baseline | **100.0%** | $+0.99\,\text{m}$ | $0.258$ | **1.03** |
-| **high_latency** | PPO (Nominal, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **high_latency** | PPO (With DR, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **strong_push** | Tuned Trot Baseline | **100.0%** | $+0.94\,\text{m}$ | $0.276$ | $1.26$ |
-| **strong_push** | PPO (Nominal, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
-| **strong_push** | PPO (With DR, 3 seeds) | $0.0 \pm 0.0\%$ | $-0.02 \pm 0.00\,\text{m}$ | $0.506 \pm 0.000$ | NaN |
+| Suite | Legacy Trot (`1.5 Hz`) | Tracking Trot (Onboard Gyro) | PPO Nominal (`3 seeds`, `50k` steps) | PPO + DR (`3 seeds`, `50k` steps) |
+|---|---|---|---|---|
+| **nominal** | Surv `100%` \| `+0.95 m` \| RMSE `0.319` | **Surv `100%` \| `+1.86 m` \| RMSE `0.148`** | Surv `0%` (Fall `0%`) \| `+0.05±0.07 m` \| RMSE `0.611±0.158` | Surv `0%` (Fall `0%`) \| `-0.02±0.02 m` \| RMSE `0.509±0.006` |
+| **low_friction** ($\mu=0.15$) | Surv `100%` \| `+0.91 m` \| RMSE `0.305` | **Surv `100%` \| `+1.75 m` \| RMSE `0.162`** | Surv `0%` (Fall `0%`) \| `+0.01±0.02 m` \| RMSE `0.614±0.161` | Surv `0%` (Fall `0%`) \| `+0.00±0.02 m` \| RMSE `0.501±0.005` |
+| **high_friction** ($\mu=1.40$) | Surv `60%` \| `+0.58 m` \| RMSE `0.394` | **Surv `100%` \| `+1.85 m` \| RMSE `0.147`** | Surv `0%` (Fall `0%`) \| `+0.04±0.12 m` \| RMSE `0.593±0.133` | Surv `0%` (Fall `0%`) \| `-0.02±0.03 m` \| RMSE `0.509±0.006` |
+| **heavy_payload** ($+30\%$) | Surv `100%` \| `+0.68 m` \| RMSE `0.353` | **Surv `100%` \| `+1.70 m` \| RMSE `0.153`** | Surv `0%` (Fall `0%`) \| `+0.05±0.08 m` \| RMSE `0.605±0.147` | Surv `0%` (Fall `0%`) \| `-0.02±0.02 m` \| RMSE `0.509±0.006` |
+| **high_latency** ($40\,\text{ms}$) | Surv `100%` \| `+0.99 m` \| RMSE `0.324` | **Surv `100%` \| `+1.82 m` \| RMSE `0.164`** | Surv `0%` (Fall `0%`) \| `-0.18±0.37 m` \| RMSE `0.622±0.173` | Surv `0%` (Fall `0%`) \| `-0.02±0.01 m` \| RMSE `0.507±0.003` |
+| **strong_push** ($30\,\text{N}$) | Surv `100%` \| `+0.96 m` \| RMSE `0.314` | **Surv `100%` \| `+1.85 m` \| RMSE `0.151`** | Surv `0%` (Fall `0%`) \| `+0.05±0.07 m` \| RMSE `0.612±0.159` | Surv `0%` (Fall `0%`) \| `-0.02±0.02 m` \| RMSE `0.509±0.006` |
 
-### Honest Diagnosis & Scientific Limitations
-1. **PPO Learning Outcome**: Continuous PPO trained from scratch on CPU MuJoCo with a budget of 50,000–100,000 steps converged to a stationary standing posture (mean velocity $-0.0011\,\text{m/s}$), failing to discover an active walking gait. Under the strict survival criterion requiring forward displacement $\ge 0.5\,\text{m}$, survival is $0.0\%$ and Cost of Transport is undefined (NaN).
-2. **Domain Randomization Finding**: Because the policy did not learn forward locomotion in nominal simulation, applying domain randomization during training did not improve forward velocity tracking.
-3. **Classical Trot Controller Performance**: The tuned analytical IK baseline (`AnalyticalTrotController`, $f=1.5\,\text{Hz}$, $h=0.08\,\text{m}$) achieved forward locomotion across all suites with realistic physical CoT ($1.03$–$2.20$), but experienced increased foot scuffing on high friction ($\mu=1.40$).
-4. **Hardware Gap**: Real hardware deployment introduces backlash, motor temperature limits, and battery voltage sag not captured in simulation. Future RL work should leverage teacher-student imitation or residual control over the classical baseline rather than training from scratch on CPU.
+### Key Technical Findings & Honest Limitations
+1. **Onboard Tracking Trot Calibration (`20 s` Rollouts)**: Adding `0.125`-cycle stride phase-lead and onboard gyro/gravity heading integration (`TrackingTrotController`) reduces `0.50 m/s` body-velocity RMSE from `0.320` to `0.079 m/s` (MAE `0.250 -> 0.049 m/s`) and lateral drift from `2.624 m` to `0.009 m` (`+10.07 m` travel, `0` falls), while eliminating high-friction scuff failures (`60% -> 100%` survival) and settling to `0.0001 m/s` on a mid-run stop command.
+2. **Action-Latency Sensitivity (`0–40 ms`)**: Across `0, 8, 16, 24, 32, 40 ms` (`0..5` discrete control steps), `TrackingTrotController` maintains `100%` survival with smooth RMSE growth (`0.148 -> 0.164 m/s`).
+3. **Bounded `50k`-Step From-Scratch PPO Diagnosis**: All 6 PPO seeds execute `2,456–2,935` verified Adam updates (returns climbing to `+150.8..+509.0`). At `50,000` transitions/seed from random initialization, 12-DoF from-scratch PPO converges to a **conservative upright standing local optimum** (`0.0%` fall rate across every suite, `< 0.50 m` displacement). Domain Randomization (`PPO + DR`) measurably tightens standing balance (`0.004 m/s` standing MAE, `5.40°` peak yaw) and `40 ms` delay stability (`-0.02±0.01 m` vs `-0.18±0.37 m` drift), whereas agile RL velocity tracking requires multi-million-step parallel budgets or residual control over `TrackingTrotController`.
+4. **Hardware Gap**: Real hardware introduces gear backlash, thermal derating, IMU bias drift, and voltage sag not modeled here.
 
 ---
 
