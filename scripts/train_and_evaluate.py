@@ -151,14 +151,18 @@ def train_policy_seeds(
                 action, log_prob, val = agent.actor_critic.act(obs, deterministic=False)
                 next_obs, rew, term, trunc, _ = env.step(action)
                 done = term or trunc
-
-                buffer.add(obs=obs, action=action, reward=rew, done=done, value=val, log_prob=log_prob)
+                time_limit = trunc and not term
+                buffer.add(
+                    obs, action, rew, done, val, log_prob,
+                    truncated=time_limit,
+                    next_value=agent.actor_critic.get_value(next_obs) if time_limit else None,
+                )
                 ep_return += rew
                 obs = next_obs
                 collected_steps += 1
 
                 if done or buffer.full:
-                    last_val = 0.0 if term else float(agent.actor_critic.get_value(obs))
+                    last_val = 0.0 if done else float(agent.actor_critic.get_value(obs))
                     buffer.compute_returns_and_advantages(last_value=last_val)
                     loss_metrics = agent.train_step(buffer)
                     buffer.clear()

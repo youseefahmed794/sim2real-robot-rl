@@ -96,15 +96,19 @@ def train_ppo_nominal(
             action, log_prob, val = agent.actor_critic.act(obs, deterministic=False)
             next_obs, rew, term, trunc, step_info = env.step(action)
             done = term or trunc
-
-            buffer.add(obs, action, rew, done, val, log_prob)
+            time_limit = trunc and not term
+            buffer.add(
+                obs, action, rew, done, val, log_prob,
+                truncated=time_limit,
+                next_value=agent.actor_critic.get_value(next_obs) if time_limit else None,
+            )
             ep_ret += rew
             ep_vels.append(step_info["forward_vel"])
             obs = next_obs
             collected_steps += 1
 
             if done or buffer.full:
-                last_val = 0.0 if term else float(agent.actor_critic.get_value(obs))
+                last_val = 0.0 if done else float(agent.actor_critic.get_value(obs))
                 buffer.compute_returns_and_advantages(last_value=last_val)
                 agent.train_step(buffer)
                 buffer.clear()
