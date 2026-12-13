@@ -204,34 +204,68 @@ def train_agent(
     rollout_len: int = 500,
 ) -> Tuple[PPO, List[float]]:
     """Train single PPO agent seed with or without DR."""
+    from sim2real_rl.algo import network as net_mod
+
     np.random.seed(seed)
+    if net_mod.TORCH_AVAILABLE:
+        net_mod.torch.manual_seed(seed)
+
     env = MuJoCoQuadrupedEnv(max_episode_steps=rollout_len, kp=90.0, kd=3.0)
     dt = env.model.opt.timestep * env.decimation
     agent = PPO(config=PPOConfig(num_epochs=4, mini_batch_size=64, learning_rate=3e-4, clip_param=0.2))
     buffer = RolloutBuffer(buffer_size=rollout_len, observation_dim=48, action_dim=12)
 
+    f_cfg = dr_cfg.get("friction", {})
+    m_cfg = dr_cfg.get("base_mass_scale", {})
+    l_cfg = dr_cfg.get("latency_ms", {})
+    p_cfg = dr_cfg.get("push_impulse", {})
+
+    f_nom = float(f_cfg.get("nominal", 0.80))
+    m_nom = float(m_cfg.get("nominal", 1.00))
+    l_nom = float(l_cfg.get("nominal", 0.0))
+    push_interval_s = float(p_cfg.get("interval_s", 2.0))
+    push_period_steps = max(1, int(round(push_interval_s / dt)))
+
     returns = []
     collected = 0
 
     while collected < total_steps:
-        # Apply DR if enabled
+        # Apply DR across all four configured channels if enabled
         if use_dr:
-            f_min = dr_cfg["friction"]["min"]
-            f_max = dr_cfg["friction"]["max"]
-            m_min = dr_cfg["base_mass_scale"]["min"]
-            m_max = dr_cfg["base_mass_scale"]["max"]
-            env.model.geom_friction[0, 0] = np.random.uniform(f_min, f_max)
-            env.model.body_mass[1] = 6.0 * np.random.uniform(m_min, m_max)
+            ep_friction = float(np.random.uniform(f_cfg.get("min", f_nom), f_cfg.get("max", f_nom)))
+            ep_mass_scale = float(np.random.uniform(m_cfg.get("min", m_nom), m_cfg.get("max", m_nom)))
+            ep_latency_ms = float(np.random.uniform(l_cfg.get("min", l_nom), l_cfg.get("max", l_nom)))
+            ep_push_force = float(np.random.uniform(0.0, float(p_cfg.get("max_force_n", 0.0))))
         else:
-            env.model.geom_friction[0, 0] = 0.80
-            env.model.body_mass[1] = 6.0
+            ep_friction = f_nom
+            ep_mass_scale = m_nom
+            ep_latency_ms = l_nom
+            ep_push_force = 0.0
+
+        if hasattr(env, "set_friction"):
+            env.set_friction(ep_friction)
+        else:
+            env.model.geom_friction[:, 0] = ep_friction
+        env.model.body_mass[1] = 6.0 * ep_mass_scale
+        ep_total_mass = float(np.sum(env.model.body_mass))
+        latency_steps = int(round((ep_latency_ms / 1000.0) / dt))
 
         obs, _ = env.reset(seed=seed + collected, cmd_vel=np.array([0.5, 0.0, 0.0]))
+        action_queue = [np.zeros(12, dtype=np.float64) for _ in range(latency_steps)] if latency_steps > 0 else []
         ep_ret = 0.0
 
-        for _ in range(rollout_len):
+        for step_idx in range(rollout_len):
+            if ep_push_force > 0.0 and step_idx > 0 and step_idx % push_period_steps == 0 and hasattr(env, "data"):
+                env.data.qvel[0] -= (ep_push_force / ep_total_mass) * dt
+
             act, logp, val = agent.actor_critic.act(obs, deterministic=False)
-            next_obs, rew, term, trunc, _ = env.step(act)
+            if latency_steps > 0:
+                action_queue.append(act)
+                applied_act = action_queue.pop(0)
+            else:
+                applied_act = act
+
+            next_obs, rew, term, trunc, _ = env.step(applied_act)
             done = term or trunc
             time_limit = trunc and not term
             buffer.add(
@@ -242,7 +276,7 @@ def train_agent(
             ep_ret += rew
             obs = next_obs
             collected += 1
-            if done or buffer.full:
+            if done or buffer.full or collected >= total_steps:
                 last_v = 0.0 if done else float(agent.actor_critic.get_value(obs))
                 buffer.compute_returns_and_advantages(last_v)
                 agent.train_step(buffer)
