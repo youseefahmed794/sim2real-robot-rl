@@ -36,6 +36,7 @@ from sim2real_rl.utils.metrics import (
     compute_cost_of_transport,
     evaluate_survival,
 )
+from sim2real_rl.utils.spatial_math import quat_to_euler
 
 
 def get_git_commit_hash() -> str:
@@ -90,7 +91,11 @@ def evaluate_policy_on_suite(
     foot_ids = set(env.foot_geom_ids)
 
     ep_distances = []
+    ep_abs_final_y = []
+    max_abs_y = 0.0
+    peak_abs_yaw_deg = 0.0
     velocity_squared_error_sum = 0.0
+    velocity_abs_error_sum = 0.0
     body_velocity_sum = 0.0
     velocity_sample_count = 0
     ep_cots = []
@@ -105,6 +110,7 @@ def evaluate_policy_on_suite(
             policy.reset()
 
         start_x = float(env.data.qpos[0])
+        start_y = float(env.data.qpos[1])
         vels = []
         powers = []
         has_torso_contact = False
@@ -119,9 +125,12 @@ def evaluate_policy_on_suite(
                 env.data.qvel[0] -= (push_force / total_mass) * dt
 
             if is_classical:
-                base_pitch = info.get("base_pitch", 0.0)
-                base_roll = info.get("base_roll", 0.0)
-                act = policy.get_action(dt=dt, cmd_vel=cmd_vel, base_pitch=base_pitch, base_roll=base_roll)
+                if hasattr(policy, "ik"):
+                    act = policy.get_action(dt, cmd_vel, obs)
+                else:
+                    base_pitch = info.get("base_pitch", 0.0)
+                    base_roll = info.get("base_roll", 0.0)
+                    act = policy.get_action(dt=dt, cmd_vel=cmd_vel, base_pitch=base_pitch, base_roll=base_roll)
             else:
                 act, _, _ = policy.act(obs, deterministic=True)
 
@@ -133,6 +142,13 @@ def evaluate_policy_on_suite(
 
             obs, rew, term, trunc, sinfo = env.step(delayed_act)
             vels.append(sinfo["forward_vel"])
+            cur_dy = abs(float(env.data.qpos[1]) - start_y)
+            if cur_dy > max_abs_y:
+                max_abs_y = cur_dy
+            _, _, yaw_rad = quat_to_euler(env.data.qpos[3:7])
+            cur_yaw_deg = abs(math.degrees(yaw_rad))
+            if cur_yaw_deg > peak_abs_yaw_deg:
+                peak_abs_yaw_deg = cur_yaw_deg
 
             torques = env.data.ctrl[:]
             joint_vels = env.data.qvel[6:18]
@@ -149,7 +165,9 @@ def evaluate_policy_on_suite(
                 break
 
         final_x = float(env.data.qpos[0])
+        final_y = float(env.data.qpos[1])
         dist = final_x - start_x
+        ep_abs_final_y.append(abs(final_y - start_y))
         mean_v = float(np.mean(vels)) if vels else 0.0
         mean_p = float(np.mean(powers)) if powers else 0.0
         cot = compute_cost_of_transport(mean_p, total_mass, g, mean_v)
@@ -159,6 +177,9 @@ def evaluate_policy_on_suite(
         velocity_samples = np.asarray(vels, dtype=np.float64)
         velocity_squared_error_sum += float(np.sum(
             (velocity_samples - cmd_vel[0]) ** 2
+        ))
+        velocity_abs_error_sum += float(np.sum(
+            np.abs(velocity_samples - cmd_vel[0])
         ))
         body_velocity_sum += float(np.sum(velocity_samples))
         velocity_sample_count += len(vels)
@@ -175,6 +196,9 @@ def evaluate_policy_on_suite(
     body_velocity_rmse = float(math.sqrt(
         velocity_squared_error_sum / velocity_sample_count
     ))
+    body_velocity_mae = float(
+        velocity_abs_error_sum / velocity_sample_count
+    )
 
     return {
         "fall_rate": float(ep_falls / num_episodes),
@@ -182,6 +206,7 @@ def evaluate_policy_on_suite(
         "mean_tracking_rmse": body_velocity_rmse,
         "velocity_metrics_schema_version": 2,
         "body_forward_velocity_rmse_m_s": body_velocity_rmse,
+        "body_forward_velocity_mae_m_s": body_velocity_mae,
         "mean_body_forward_velocity_m_s": float(
             body_velocity_sum / velocity_sample_count
         ),
@@ -190,6 +215,9 @@ def evaluate_policy_on_suite(
         ),
         "velocity_sample_count": velocity_sample_count,
         "mean_distance": float(np.mean(ep_distances)),
+        "mean_abs_final_y_m": float(np.mean(ep_abs_final_y)),
+        "max_abs_y_m": float(max_abs_y),
+        "peak_abs_yaw_deg": float(peak_abs_yaw_deg),
         "mean_survival_time": float(np.mean(ep_survival_times)),
         "mean_cot": mean_cot,
         "valid_cot_episodes": len(valid_cots),
