@@ -7,7 +7,7 @@
 
 ## 1. Experimental Provenance & Protocol
 
-- **Base Git Commit**: `ec78918a6992206ecd057a8013bb81ce7046504a`
+- **Base Git Commit**: `cd28654200b73b48b8a253f7421f4340984b9bcd`
 - **Runtime Stack**: Python `3.12.3`, MuJoCo `3.17.0`, PyTorch `2.14.1+cpu`, NumPy `2.5.4`
 - **Control Timestep**: `dt = 0.008 s` (`0.002 s` physics step × `4` decimation)
 - **PPO Training Budget**: `50000` transitions/seed across seeds `[42, 43, 44]` (`rollout_len = 500`, time-limit truncations bootstrapped with `V(s_final)`)

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "metadata": {
-    "git_commit": "ec78918a6992206ecd057a8013bb81ce7046504a",
+    "git_commit": "cd28654200b73b48b8a253f7421f4340984b9bcd",
     "evaluated_utc": "2026-12-13T16:51:50Z",
     "control_dt_s": 0.008,
     "ppo_steps_per_seed": 50000,
