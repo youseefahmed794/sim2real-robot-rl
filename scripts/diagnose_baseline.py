@@ -22,6 +22,7 @@ import cv2
 
 from sim2real_rl.envs.mujoco_env import MuJoCoQuadrupedEnv
 from sim2real_rl.baselines.trot_controller import AnalyticalTrotController
+from sim2real_rl.baselines.tracking_trot import TrackingTrotController
 from sim2real_rl.utils.metrics import (
     compute_mechanical_power,
     compute_cost_of_transport,
@@ -37,8 +38,13 @@ def diagnose_baseline(
     kp: float = 90.0,
     kd: float = 3.0,
     video_name: str = "tuned_baseline_rollout.mp4",
+    live: bool = False,
+    telemetry: str = "",
+    tracking: bool = False,
+    ruler: bool = False,
 ):
-    os.makedirs("results/videos", exist_ok=True)
+    if not live:
+        os.makedirs("results/videos", exist_ok=True)
     
     # 20 seconds rollout
     env = MuJoCoQuadrupedEnv(kp=kp, kd=kd)
@@ -47,11 +53,19 @@ def diagnose_baseline(
     total_steps = int(math.ceil(target_time / dt))
     
     env.max_episode_steps = total_steps
-    controller = AnalyticalTrotController(
-        stride_frequency=stride_freq,
-        step_height=step_height,
-        nominal_height=nominal_height,
-    )
+    if tracking:
+        controller = TrackingTrotController()
+        if video_name == "tuned_baseline_rollout.mp4":
+            video_name = "tracking_trot_rollout.mp4"
+        stride_freq = controller.ik.stride_frequency
+        step_height = controller.ik.step_height
+        nominal_height = controller.ik.nominal_height
+    else:
+        controller = AnalyticalTrotController(
+            stride_frequency=stride_freq,
+            step_height=step_height,
+            nominal_height=nominal_height,
+        )
 
     cmd_vel = np.array([0.5, 0.0, 0.0], dtype=np.float64)
     obs, info = env.reset(seed=42, cmd_vel=cmd_vel)
@@ -73,9 +87,15 @@ def diagnose_baseline(
     floor_geom_id = mujoco.mj_name2id(env.model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
 
     # MuJoCo renderer for visualization
-    renderer = mujoco.Renderer(env.model, height=360, width=480)
+    if live:
+        from live_baseline import LiveRun
+        view = LiveRun(env, telemetry, ruler=ruler)
+    else:
+        renderer = mujoco.Renderer(env.model, height=360, width=480)
     video_frames = []
 
+    if tracking:
+        print("Straight trot | calibrated stride + gyro heading correction")
     print(f"=== Diagnosing Classical Trot Baseline for {target_time}s ({total_steps} steps, dt={dt:.4f}s) ===")
     print(f"Params: f={stride_freq}Hz, h={step_height}m, d={nominal_height}m, kp={kp}, kd={kd}")
     print(f"Commanded vx: {cmd_vel[0]} m/s | Total mass: {total_mass:.2f} kg")
@@ -84,15 +104,15 @@ def diagnose_baseline(
 
     for step in range(total_steps):
         # Render every 5th step (~25 fps)
-        if step % 5 == 0:
+        if not live and step % 5 == 0:
             renderer.update_scene(env.data)
             frame = renderer.render()
             video_frames.append(frame)
 
-        # Classical controller action
-        base_pitch = info.get("base_pitch", 0.0)
-        base_roll = info.get("base_roll", 0.0)
-        action = controller.get_action(dt=dt, cmd_vel=cmd_vel, base_pitch=base_pitch, base_roll=base_roll)
+        if tracking:
+            action = controller.get_action(dt, cmd_vel, obs)
+        else:
+            action = controller.get_action(dt, cmd_vel)
 
         obs, reward, terminated, truncated, step_info = env.step(action)
 
@@ -121,6 +141,8 @@ def diagnose_baseline(
                (con.geom2 == base_geom_id and con.geom1 == floor_geom_id):
                 has_torso_contact = True
 
+        if live:
+            view.update(step + 1, env, step_info, has_torso_contact, roll, pitch)
         if terminated and terminated_at_step is None:
             terminated_at_step = step
             print(f"Episode terminated early at step {step} ({step * dt:.2f}s). Reason: height={base_pos[2]:.3f}, roll={roll:.3f}, pitch={pitch:.3f}")
@@ -158,9 +180,9 @@ def diagnose_baseline(
     print("\n--- BASELINE DIAGNOSIS REPORT ---")
     print(f"Total time simulated: {len(forward_vels) * dt:.2f} s / {target_time:.2f} s")
     print(f"Start X: {start_x:.4f} m | Final X: {final_x:.4f} m")
-    print(f"Total distance traveled: {distance_traveled:.4f} m")
+    print(f"World X displacement: {distance_traveled:.4f} m")
     print(f"Actual mean forward velocity: {mean_forward_vel:.4f} m/s (Commanded: {cmd_vel[0]} m/s)")
-    print(f"Velocity tracking error (RMSE): {mean_tracking_err:.4f} m/s")
+    print(f"Velocity tracking error (MAE): {mean_tracking_err:.4f} m/s")
     print(f"Base height: mean={np.mean(base_heights):.4f} m, min={np.min(base_heights):.4f} m, max={np.max(base_heights):.4f} m")
     print(f"Base pitch (deg): mean={np.degrees(np.mean(pitch_angles)):.2f}°, max={np.degrees(np.max(np.abs(pitch_angles))):.2f}°")
     print(f"Base roll (deg): mean={np.degrees(np.mean(roll_angles)):.2f}°, max={np.degrees(np.max(np.abs(roll_angles))):.2f}°")
@@ -169,6 +191,8 @@ def diagnose_baseline(
     print(f"Torso ground contact detected: {has_torso_contact}")
     print(f"Survived (no torso contact & distance >= 0.5m): {survived}")
 
+    if live:
+        view.finish()
     return {
         "distance_traveled": distance_traveled,
         "mean_forward_velocity": mean_forward_vel,
@@ -182,4 +206,14 @@ def diagnose_baseline(
 
 
 if __name__ == "__main__":
-    diagnose_baseline()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true", help="Observe the running simulation in MuJoCo's viewer")
+    parser.add_argument("--telemetry", default="", help="Write per-step observations during a live run")
+    parser.add_argument("--tracking", action="store_true",
+                        help="Use the straight-tracking classical gait preset")
+    parser.add_argument("--ruler", action="store_true",
+                        help="Draw a viewer-only world X line with one-metre ticks")
+    args = parser.parse_args()
+    diagnose_baseline(live=args.live, telemetry=args.telemetry, tracking=args.tracking,
+                      ruler=args.ruler)
