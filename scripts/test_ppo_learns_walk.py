@@ -2,7 +2,7 @@
 Verify that PPO on Nominal MuJoCo Physics learns forward locomotion:
 - Mean forward velocity > 0.3 m/s at commanded 0.5 m/s
 - Return curve rises over training steps
-- Saves learning curve and renders rollout video to results/videos/ppo_nominal_walk.mp4
+- Saves learning curve and renders rollout video to results/videos/ppo_nominal_standing_rollout.mp4
 
 Author: Youseef Abdel Tawwab
 """
@@ -175,7 +175,7 @@ def train_ppo_nominal(
     survived = evaluate_survival(has_torso_contact, dist, min_distance_threshold=0.5)
 
     # Save video
-    video_path = "results/videos/ppo_nominal_walk.mp4"
+    video_path = "results/videos/ppo_nominal_standing_rollout.mp4"
     if video_frames:
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         out = cv2.VideoWriter(video_path, fourcc, 25.0, (480, 360))

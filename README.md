@@ -7,13 +7,12 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?logo=python)](https://python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C?logo=pytorch)](https://pytorch.org)
-[![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy_Jalisco-3498db?logo=ros)](https://docs.ros.org/en/jazzy/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Development Status](https://img.shields.io/badge/Status-Research%20prototype-blue)](docs/ROADMAP.md)
 [![PPO repair CI](https://github.com/youseefahmed794/sim2real-robot-rl/actions/workflows/ppo.yml/badge.svg)](https://github.com/youseefahmed794/sim2real-robot-rl/actions/workflows/ppo.yml)
 [![Physics](https://img.shields.io/badge/Physics-MuJoCo%203.17-blue)](https://mujoco.org)
 
-A research prototype for quadruped locomotion simulation, analytical gait baselines, and PPO algorithm development. The current repair validates differentiable PPO updates on a controlled task. ROS 2 deployment and physical Sim-to-Real transfer remain development goals.
+A research prototype for quadruped locomotion simulation, analytical gait baselines, and PPO algorithm development. The current repair validates differentiable PPO updates on a controlled task and evaluates `TrackingTrotController`, discrete action latency, and held-out domain-randomization suites in MuJoCo. ROS 2 deployment and physical Sim-to-Real transfer remain planned work.
 
 Developed by **[Youseef Abdel Tawwab](https://github.com/youseefahmed794)** as part of the [Robotics & Embodied AI Graduate Portfolio Roadmap](https://github.com/youseefahmed794).
 
@@ -25,12 +24,9 @@ Developed by **[Youseef Abdel Tawwab](https://github.com/youseefahmed794)** as p
 - [System Architecture](#-system-architecture)
 - [Progressive 7-Day Roadmap](#-progressive-7-day-roadmap)
 - [Theoretical & Mathematical Formulation](#-theoretical--mathematical-formulation)
-  - [1. Markov Decision Process (MDP) for Legged Locomotion](#1-markov-decision-process-mdp-for-legged-locomotion)
-  - [2. Proximal Policy Optimization (PPO) with GAE](#2-proximal-policy-optimization-ppo-with-gae)
-  - [3. Sim-to-Real Domain Randomization Mechanics](#3-sim-to-real-domain-randomization-mechanics)
+- [Seeded Sim-to-Sim Benchmark: Tracking, Latency & Domain Randomization](#-seeded-sim-to-sim-benchmark-tracking-latency--domain-randomization)
+- [Quickstart & Reproduction](#-quickstart--reproduction)
 - [Robot Kinematic & Dynamic Specification](#-robot-kinematic--dynamic-specification)
-- [Installation & Getting Started](#-installation--getting-started)
-- [Scientific References](#-scientific-references)
 - [License & Contact](#-license--contact)
 
 ---
@@ -43,9 +39,9 @@ Deploying reinforcement learning policies trained in simulation directly to phys
 3. **Sensor Latency & Noise**: Microcontroller SPI/CAN communication loops introduce 10–30 ms of stochastic delay.
 
 This project addresses these fundamental gaps through:
-- **Massive Dynamics Randomization**: Joint damping, link mass ($\pm 15\%$), ground friction ($\mu \in [0.2, 1.2]$), and push disturbances.
-- **Latency Emulation Buffer**: Training with randomized observation history queues to build latency-invariant policies.
-- **Comparative Baseline**: An analytical inverse-kinematics trot controller; no convex MPC baseline is claimed.
+- **Dynamics Randomization**: Link mass ($\pm 15\%$), bilateral ground friction (`set_friction`, $\mu \in [0.4, 1.0]$ during training), observation/action delay, and periodic push disturbances.
+- **Discrete Control-Step Latency Evaluation**: Testing controllers across `0–40 ms` (`0–5` control steps) of action delay.
+- **Comparative Baseline**: Analytical inverse-kinematics trot baselines (`AnalyticalTrotController` and onboard-gyro `TrackingTrotController`); no convex MPC baseline is claimed.
 
 ---
 
@@ -53,35 +49,40 @@ This project addresses these fundamental gaps through:
 
 ```mermaid
 graph TD
-    subgraph Sim["Simulation Environment (MuJoCo / Physics)"]
-        PHYS["Rigid Body Dynamics (RNEA / ABA)"]
-        CONTACT["Ground Reaction Contact Solver"]
-        RAND["Domain Randomization Engine"]
-        RAND --> PHYS
+    subgraph Sim["MuJoCo 3.17 Simulation Environment"]
+        PHYS["Rigid-Body Dynamics + Contact Solver"]
+        DR["Bilateral Contact Friction & Mass DR"]
+        LAT["Discrete Action Latency Queue (0–40 ms)"]
+        DR --> PHYS
     end
 
-    subgraph Agent["Deep RL Agent (PyTorch)"]
-        ACTOR["Actor Network: pi_theta(a | s)"]
-        CRITIC["Critic Network: V_phi(s)"]
-        PPO["PPO-Clip Loss + GAE Advantage"]
+    subgraph Controllers["Controllers Under Evaluation"]
+        TROT["TrackingTrotController (Onboard Gyro/Gravity)"]
+        subgraph RL["PyTorch PPO + Vector GAE"]
+            ACTOR["Actor Network: pi_theta(a | s)"]
+            CRITIC["Critic Network: V_phi(s)"]
+            PPO["PPO-Clip Loss + Time-Limit Bootstrap"]
+            PPO --> ACTOR
+            PPO --> CRITIC
+        end
     end
 
-    subgraph Deploy["ROS 2 Real-Time Deployment"]
-        NODE["ROS 2 Inference Node (50 Hz)"]
-        JS["/joint_states & /imu/data"]
-        CMD["/joint_group_controller/commands"]
+    subgraph Eval["Evaluation & Verification"]
+        SUITE["6 Held-Out Suites + Latency Sweep"]
+        VIEW["Optional Live Viewer (scripts/live_baseline.py)"]
     end
 
-    PHYS -->|Observations s_t| ACTOR
-    ACTOR -->|Joint Targets q_des| PHYS
-    PHYS --> CONTACT
-    PPO --> ACTOR
-    PPO --> CRITIC
-    ACTOR -.->|Exported TorchScript/ONNX| NODE
-    JS --> NODE --> CMD
+    PHYS -->|"48-D Obs / IMU"| ACTOR
+    PHYS -->|"Gyro & Gravity"| TROT
+    ACTOR -->|"12 Joint Targets -> PD"| LAT
+    TROT -->|"12 Joint Targets -> PD"| LAT
+    LAT --> PHYS
+    PHYS --> SUITE
+    PHYS -.-> VIEW
 ```
 
 ---
+
 
 ## 📅 Progressive 7-Day Roadmap
 
@@ -151,6 +152,21 @@ All evaluations follow [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`co
 2. **Action-Latency Sensitivity (`0–40 ms`)**: Across `0, 8, 16, 24, 32, 40 ms` (`0..5` discrete control steps), `TrackingTrotController` maintains `100%` survival with smooth RMSE growth (`0.148 -> 0.164 m/s`).
 3. **Bounded `50k`-Step From-Scratch PPO Diagnosis**: All 6 PPO seeds execute `2,456–2,935` verified Adam updates (returns climbing to `+150.8..+509.0`). At `50,000` transitions/seed from random initialization, 12-DoF from-scratch PPO converges to a **conservative upright standing local optimum** (`0.0%` fall rate across every suite, `< 0.50 m` displacement). Domain Randomization (`PPO + DR`) measurably tightens standing balance (`0.004 m/s` standing MAE, `5.40°` peak yaw) and `40 ms` delay stability (`-0.02±0.01 m` vs `-0.18±0.37 m` drift), whereas agile RL velocity tracking requires multi-million-step parallel budgets or residual control over `TrackingTrotController`.
 4. **Hardware Gap**: Real hardware introduces gear backlash, thermal derating, IMU bias drift, and voltage sag not modeled here.
+
+---
+
+## 🚀 Quickstart & Reproduction
+
+```bash
+pip install -r requirements.txt
+pytest -v test/
+python3 scripts/prove_ppo_learning.py --output /tmp/ppo-learning-gate
+python3 scripts/evaluate_tracking_latency_dr.py --update-ablation
+```
+
+Optional interactive live viewer for the classical `TrackingTrotController` baseline (requires a display): `scripts/live_baseline.py` (archived demo release: [`demo-cloud-simulation-2026-12`](https://github.com/youseefahmed794/sim2real-robot-rl/releases/tag/demo-cloud-simulation-2026-12)).
+
+Note: the archived PPO rollout video `results/videos/ppo_nominal_standing_rollout.mp4` (formerly `ppo_nominal_walk.mp4`) shows the conservative upright standing outcome rather than forward locomotion.
 
 ---
 
