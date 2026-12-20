@@ -101,6 +101,21 @@ class MuJoCoQuadrupedEnv(BaseEnv):
         self.prev_action = np.zeros(self.action_dim, dtype=np.float64)
         self.cmd_vel = np.array([0.5, 0.0, 0.0], dtype=np.float64)  # [vx, vy, omega_z]
 
+    def set_friction(self, friction: float) -> None:
+        """
+        Set friction on ground floor and all robot geoms.
+
+        MuJoCo defaults to max(geom1_friction, geom2_friction) for contact friction.
+        Setting friction on both the floor AND all contact geoms ensures the
+        effective contact friction strictly equals the requested value.
+        """
+        mu = float(friction)
+        floor_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
+        self.model.geom_friction[floor_id, 0] = mu
+        for g in range(self.model.ngeom):
+            if g != floor_id:
+                self.model.geom_friction[g, 0] = mu
+
     def reset(
         self,
         seed: Optional[int] = None,

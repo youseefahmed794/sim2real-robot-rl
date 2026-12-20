@@ -14,6 +14,7 @@ Runs a 20 s rollout at command vx = 0.5 m/s, logs:
 Author: Youseef Abdel Tawwab
 """
 
+import argparse
 import os
 import math
 import numpy as np
@@ -22,6 +23,7 @@ import cv2
 
 from sim2real_rl.envs.mujoco_env import MuJoCoQuadrupedEnv
 from sim2real_rl.baselines.trot_controller import AnalyticalTrotController
+from sim2real_rl.baselines.tracking_trot import TrackingTrotController
 from sim2real_rl.utils.metrics import (
     compute_mechanical_power,
     compute_cost_of_transport,
@@ -37,6 +39,7 @@ def diagnose_baseline(
     kp: float = 90.0,
     kd: float = 3.0,
     video_name: str = "tuned_baseline_rollout.mp4",
+    tracking: bool = False,
 ):
     os.makedirs("results/videos", exist_ok=True)
     
@@ -47,11 +50,19 @@ def diagnose_baseline(
     total_steps = int(math.ceil(target_time / dt))
     
     env.max_episode_steps = total_steps
-    controller = AnalyticalTrotController(
-        stride_frequency=stride_freq,
-        step_height=step_height,
-        nominal_height=nominal_height,
-    )
+    if tracking:
+        controller = TrackingTrotController()
+        if video_name == "tuned_baseline_rollout.mp4":
+            video_name = "tracking_trot_rollout.mp4"
+        stride_freq = controller.ik.stride_frequency
+        step_height = controller.ik.step_height
+        nominal_height = controller.ik.nominal_height
+    else:
+        controller = AnalyticalTrotController(
+            stride_frequency=stride_freq,
+            step_height=step_height,
+            nominal_height=nominal_height,
+        )
 
     cmd_vel = np.array([0.5, 0.0, 0.0], dtype=np.float64)
     obs, info = env.reset(seed=42, cmd_vel=cmd_vel)
@@ -90,9 +101,12 @@ def diagnose_baseline(
             video_frames.append(frame)
 
         # Classical controller action
-        base_pitch = info.get("base_pitch", 0.0)
-        base_roll = info.get("base_roll", 0.0)
-        action = controller.get_action(dt=dt, cmd_vel=cmd_vel, base_pitch=base_pitch, base_roll=base_roll)
+        if tracking:
+            action = controller.get_action(dt, cmd_vel, obs)
+        else:
+            base_pitch = info.get("base_pitch", 0.0)
+            base_roll = info.get("base_roll", 0.0)
+            action = controller.get_action(dt=dt, cmd_vel=cmd_vel, base_pitch=base_pitch, base_roll=base_roll)
 
         obs, reward, terminated, truncated, step_info = env.step(action)
 
@@ -182,4 +196,7 @@ def diagnose_baseline(
 
 
 if __name__ == "__main__":
-    diagnose_baseline()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tracking", action="store_true", help="Use onboard TrackingTrotController preset")
+    args = parser.parse_args()
+    diagnose_baseline(tracking=args.tracking)
