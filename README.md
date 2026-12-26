@@ -2,13 +2,15 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?logo=python)](https://python.org)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C?logo=pytorch)](https://pytorch.org)
-[![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy_Jalisco-3498db?logo=ros)](https://docs.ros.org/en/jazzy/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Development Status](https://img.shields.io/badge/Status-Day%206%20MuJoCo%20%26%20Ablations%20Completed-brightgreen.svg)](docs/ROADMAP.md)
 [![Tests](https://img.shields.io/badge/Tests-54%20passed%2C%200%20skipped%20%7C%2089%25%20coverage-brightgreen)](https://github.com/youseefahmed794/sim2real-robot-rl)
 [![Physics](https://img.shields.io/badge/Physics-MuJoCo%203.17-blue)](https://mujoco.org)
 
-A production-grade, research-oriented **Sim-to-Real Reinforcement Learning framework** for dynamic legged robot locomotion. Designed to train agile, robust locomotion policies on a 12-DOF quadruped robot and transfer zero-shot to physical systems via comprehensive **Domain Randomization**, observation delay compensation, and a real-time ROS 2 deployment pipeline.
+A **research simulation prototype** for quadruped modeling, classical gait experiments and exploratory PPO development in MuJoCo. ROS 2 deployment and physical sim-to-real transfer remain planned work. The recorded December [simulation demo](https://github.com/youseefahmed794/sim2real-robot-rl/releases/tag/demo-cloud-simulation-2026-12) uses a classical trot, not a learned policy.
+
+> [!IMPORTANT]
+> The historical PPO path did not update policy weights; learning and domain-randomization conclusions from those early runs were withdrawn. [Candidate PR #2](https://github.com/youseefahmed794/sim2real-robot-rl/pull/2) includes the optimizer repair, updated tests and evaluation; it is not merged into `main`. In the candidate's bounded training study, PPO remained at an upright-standing local optimum. Forward learned locomotion and hardware transfer are unvalidated.
 
 Developed by **[Youseef Abdel Tawwab](https://github.com/youseefahmed794)** as part of the [Robotics & Embodied AI Graduate Portfolio Roadmap](https://github.com/youseefahmed794).
 
@@ -116,7 +118,7 @@ We formulate locomotion as an infinite-horizon discounted Markov Decision Proces
 ## 📊 Empirical Sim-to-Sim Ablation & Classical Baseline
 
 > [!IMPORTANT]
-> **Sim-to-Sim Verification Only**: These benchmarks evaluate numerical robustness and domain generalization within the native **MuJoCo 3.17** rigid-body physics simulator. **No hardware was used**, and these results do not claim zero-shot hardware transfer.
+> **Historical simulation results only:** This table predates the PPO optimizer and metric corrections in candidate PR #2. The raw historical outputs are retained for provenance, not as validated learning or generalization claims. No physical hardware was used.
 
 All evaluations follow the strict evaluation protocol defined in [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`configs/eval_suites.yaml`](configs/eval_suites.yaml), where all held-out stress suites lie strictly outside training bounds (verified via automated regression test `test_eval_protocol.py`). Raw execution logs are preserved in [`results/ablation_raw_metrics.json`](results/ablation_raw_metrics.json).
 
@@ -153,7 +155,7 @@ All evaluations follow the strict evaluation protocol defined in [`configs/dr_tr
 
 ### Honest Diagnosis & Scientific Limitations
 1. **PPO Learning Outcome**: Continuous PPO trained from scratch on CPU MuJoCo with a budget of 50,000–100,000 steps converged to a stationary standing posture (mean velocity $-0.0011\,\text{m/s}$), failing to discover an active walking gait. Under the strict survival criterion requiring forward displacement $\ge 0.5\,\text{m}$, survival is $0.0\%$ and Cost of Transport is undefined (NaN).
-2. **Domain Randomization Finding**: Because the policy did not learn forward locomotion in nominal simulation, applying domain randomization during training did not improve forward velocity tracking.
+2. **Domain randomization limitation:** The historical PPO optimizer did not update weights. These results cannot establish a domain-randomization effect on forward locomotion; the later candidate evaluates the corrected optimizer separately.
 3. **Classical Trot Controller Performance**: The tuned analytical IK baseline (`AnalyticalTrotController`, $f=1.5\,\text{Hz}$, $h=0.08\,\text{m}$) achieved forward locomotion across all suites with realistic physical CoT ($1.03$–$2.20$), but experienced increased foot scuffing on high friction ($\mu=1.40$).
 4. **Hardware Gap**: Real hardware deployment introduces backlash, motor temperature limits, and battery voltage sag not captured in simulation. Future RL work should leverage teacher-student imitation or residual control over the classical baseline rather than training from scratch on CPU.
 
