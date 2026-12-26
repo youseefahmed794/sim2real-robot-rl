@@ -2,6 +2,7 @@
 
 > [!IMPORTANT]
 > The historical NumPy PPO path calculated losses without updating weights; learning and DR conclusions from those early runs remain withdrawn.
+> Earlier benchmark tables are [retained in Git history](https://github.com/youseefahmed794/sim2real-robot-rl/blob/6fd44200c5bda735324ea583be87fadc13d5878f/README.md) for provenance only, not as validated learning or generalization claims. The recorded December demo uses the classical tracking trot, not a learned policy. The repaired bounded PPO experiments remained at an upright-standing local optimum; learned forward locomotion remains unvalidated.
 > The repaired PyTorch PPO & MuJoCo evaluation stack passes **114 automated tests**, a contextual-bandit learning gate, and a seeded 3-axis evaluation of **velocity/heading tracking, `0–40 ms` discrete action latency, and 6 held-out domain-randomization suites** ([docs/TRACKING_LATENCY_DR_EVALUATION.md](docs/TRACKING_LATENCY_DR_EVALUATION.md)). All measurements are simulation-only (`mujoco 3.17.0`); physical hardware transfer is unvalidated. See [PPO repair](docs/PPO_REPAIR.md) and [verification guide](docs/VERIFICATION.md).
 
 
