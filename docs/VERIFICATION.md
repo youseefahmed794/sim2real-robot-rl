@@ -26,13 +26,19 @@ PYTHONPATH=$PWD PYTHONDONTWRITEBYTECODE=1 \
   python scripts/prove_ppo_learning.py --output /tmp/ppo-learning-gate
 ```
 
-To regenerate the full seeded 3-axis tracking, latency (`0–40 ms`), and held-out domain-randomization benchmark (`50,000` steps/seed across seeds `42, 43, 44`):
+For an optional full seeded 3-axis tracking, latency (`0–40 ms`), and held-out domain-randomization benchmark (`50,000` steps/seed for each of the nominal and DR policies across seeds `42, 43, 44`), use fresh output paths outside the repository. This is a separate, compute-intensive run; it is not required for the bounded CI verification above.
 
 ```bash
+REPLAY_DIR="$(mktemp -d)"
 PYTHONPATH=$PWD PYTHONDONTWRITEBYTECODE=1 \
   OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_VISIBLE_DEVICES='' \
-  python scripts/evaluate_tracking_latency_dr.py --update-ablation
+  python scripts/evaluate_tracking_latency_dr.py \
+    --json-out "$REPLAY_DIR/tracking_latency_dr_benchmark.json" \
+    --md-out "$REPLAY_DIR/TRACKING_LATENCY_DR_EVALUATION.md"
+printf 'Replay output: %s\n' "$REPLAY_DIR"
 ```
+
+The benchmark CLI defaults its JSON and Markdown output paths to the tracked `docs/` evidence files. The optional `--update-ablation` flag also overwrites the tracked ablation results and report. The replay command above deliberately uses neither of those defaults and leaves the original archives intact. Compare the new outputs against the archived record before any separate review. Exact equality is not guaranteed across dependency versions, platforms, or scheduling; record the actual versions and commit for each replay.
 
 ## 3. Recorded Verification
 
