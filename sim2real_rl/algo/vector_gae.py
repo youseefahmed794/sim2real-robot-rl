@@ -55,13 +55,43 @@ def compute_vector_gae(rewards, values, dones, next_value, gamma=0.99, lam=0.95,
 
     truncation_values stores V(final observation), not the value after reset.
     Omitting the new arguments retains the legacy terminal-only calling API.
+    All rollout arrays have shape (time, workers); next_value has (workers,).
+    Reject unintended broadcasting and inconsistent episode masks.
     """
-    boundaries = np.asarray(dones, dtype=bool)
-    terminals = boundaries if terminations is None else np.asarray(terminations, dtype=bool)
+    rewards = np.asarray(rewards)
+    values = np.asarray(values)
+    next_value = np.asarray(next_value)
+    if rewards.ndim != 2 or any(dim == 0 for dim in rewards.shape):
+        raise ValueError("rewards must have non-empty (time, workers) shape")
+    shape = rewards.shape
+    if values.shape != shape:
+        raise ValueError(f"values shape {values.shape} must match rewards shape {shape}")
+    if next_value.shape != (shape[1],):
+        raise ValueError(f"next_value must have shape ({shape[1]},)")
+
+    def checked_mask(mask, name):
+        mask = np.asarray(mask)
+        if mask.shape != shape:
+            raise ValueError(f"{name} shape {mask.shape} must match rewards shape {shape}")
+        if not np.all((mask == 0) | (mask == 1)):
+            raise ValueError(f"{name} must contain only boolean or 0/1 entries")
+        return mask.astype(bool)
+
+    boundaries = checked_mask(dones, "dones")
+    terminals = boundaries if terminations is None else checked_mask(terminations, "terminations")
+    if np.any(terminals & ~boundaries):
+        raise ValueError("True termination must also be an episode boundary")
+    time_limits = boundaries & ~terminals
     if truncation_values is None:
-        if np.any(boundaries & ~terminals):
+        if np.any(time_limits):
             raise ValueError("Time limits require final-observation truncation_values")
         truncation_values = np.zeros_like(values)
+    else:
+        truncation_values = np.asarray(truncation_values)
+        if truncation_values.shape != shape:
+            raise ValueError(f"truncation_values shape {truncation_values.shape} must match rewards shape {shape}")
+        if not np.all(np.isfinite(truncation_values[time_limits])):
+            raise ValueError("Time limits require finite final-observation truncation_values")
     advantages = np.zeros(rewards.shape, dtype=np.float32)
     last_gae = np.zeros(rewards.shape[1], dtype=np.float32)
     for t in reversed(range(len(rewards))):
@@ -69,6 +99,6 @@ def compute_vector_gae(rewards, values, dones, next_value, gamma=0.99, lam=0.95,
         bootstrap = np.where(boundaries[t], truncation_values[t], next_val)
         bootstrap = np.where(terminals[t], 0.0, bootstrap)
         delta = rewards[t] + gamma * bootstrap - values[t]
-        last_gae = delta + gamma * lam * (1.0 - dones[t]) * last_gae
+        last_gae = delta + gamma * lam * (1.0 - boundaries[t]) * last_gae
         advantages[t] = last_gae
     return advantages, advantages + values
