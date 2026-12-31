@@ -151,14 +151,18 @@ def train_policy_seeds(
                 action, log_prob, val = agent.actor_critic.act(obs, deterministic=False)
                 next_obs, rew, term, trunc, _ = env.step(action)
                 done = term or trunc
-
-                buffer.add(obs=obs, action=action, reward=rew, done=done, value=val, log_prob=log_prob)
+                time_limit = trunc and not term
+                buffer.add(
+                    obs, action, rew, done, val, log_prob,
+                    truncated=time_limit,
+                    next_value=agent.actor_critic.get_value(next_obs) if time_limit else None,
+                )
                 ep_return += rew
                 obs = next_obs
                 collected_steps += 1
 
                 if done or buffer.full:
-                    last_val = 0.0 if term else float(agent.actor_critic.get_value(obs))
+                    last_val = 0.0 if done else float(agent.actor_critic.get_value(obs))
                     buffer.compute_returns_and_advantages(last_value=last_val)
                     loss_metrics = agent.train_step(buffer)
                     buffer.clear()
@@ -284,11 +288,9 @@ def run_comprehensive_ablation_study():
             f.write(f"| **PPO (With DR - Ours)** | **{d['survival_rate'][0]*100:.1f}% ± {d['survival_rate'][1]*100:.1f}%** | **{d['tracking_error'][0]:.4f} ± {d['tracking_error'][1]:.4f}** | **{d['cot'][0]:.2f} ± {d['cot'][1]:.2f}** |\n\n")
 
         f.write("---\n\n")
-        f.write("## 2. Key Scientific Observations & Honest Limitations\n\n")
-        f.write("1. **Sim-to-Real Reality Gap under Low Friction**: When tested on low-friction terrain (mu = 0.25), the nominal RL policy experiences foot slip and rapid orientation divergence, whereas the domain-randomized policy learned to adapt its stride frequency to maintain stability.\n")
-        f.write("2. **Cost of Transport Trade-off**: The classical analytical trotting baseline exhibits consistent energy consumption, while RL policies exhibit variable COT depending on foot clearance exploration.\n")
-        f.write("3. **Latency Impact**: Introducing a 20 ms communication delay highlights the importance of the observation delay queue; policies trained without delay show heightened susceptibility to limit-cycle oscillations.\n")
-        f.write("4. **Hardware Gap Note**: These benchmarks represent MuJoCo simulation tests. Real hardware deployment introduces additional challenges such as unmodeled backlash, thermal motor derating, and uneven terrain compliance.\n")
+        f.write("## 2. Interpretation and validation scope\n\n")
+        f.write("This table contains measurements from this execution. No learning, DR advantage, or compute-budget conclusion is generated automatically. Inspect optimizer-update evidence, checkpoint provenance, termination/truncation handling, and paired evaluation results before drawing conclusions.\n\n")
+        f.write("Historical NumPy PPO outputs predate the optimizer repair and cannot support learning claims. See PPO_REPAIR.md. This is simulation evidence only; no physical hardware transfer is established.\n")
 
     print(f"✅ Ablation study report successfully generated: {report_path}")
     print(f"Total experiment runtime: {time.time() - start_time:.1f} s")

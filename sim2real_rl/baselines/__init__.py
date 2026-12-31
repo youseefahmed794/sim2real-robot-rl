@@ -5,5 +5,6 @@ Author: Youseef Abdel Tawwab
 """
 
 from .trot_controller import AnalyticalTrotController
+from .tracking_trot import TrackingTrotController
 
-__all__ = ["AnalyticalTrotController"]
+__all__ = ["AnalyticalTrotController", "TrackingTrotController"]
