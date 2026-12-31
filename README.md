@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > The historical NumPy PPO path calculated losses without updating weights; learning and DR conclusions from those early runs remain withdrawn.
 > Earlier benchmark tables are [retained in Git history](https://github.com/youseefahmed794/sim2real-robot-rl/blob/6fd44200c5bda735324ea583be87fadc13d5878f/README.md) for provenance only, not as validated learning or generalization claims. The recorded December demo uses the classical tracking trot, not a learned policy. The repaired bounded PPO experiments remained at an upright-standing local optimum; learned forward locomotion remains unvalidated.
-> The repaired PyTorch PPO & MuJoCo evaluation stack passes **114 automated tests**, a contextual-bandit learning gate, and a seeded 3-axis evaluation of **velocity/heading tracking, `0–40 ms` discrete action latency, and 6 held-out domain-randomization suites** ([docs/TRACKING_LATENCY_DR_EVALUATION.md](docs/TRACKING_LATENCY_DR_EVALUATION.md)). All measurements are simulation-only (`mujoco 3.17.0`); physical hardware transfer is unvalidated. See [PPO repair](docs/PPO_REPAIR.md) and [verification guide](docs/VERIFICATION.md).
+> The integrated repair stack passed **122 automated tests** (114 existing + 8 vector GAE input-contract tests) and a bounded contextual-bandit learning gate in [GitHub CI on 2026-12-31](https://github.com/youseefahmed794/sim2real-robot-rl/actions/runs/52957809073). The separately archived seeded 3-axis evaluation covers **velocity/heading tracking, `0–40 ms` discrete action latency, and six evaluation suites (nominal plus five held-out perturbations)** ([docs/TRACKING_LATENCY_DR_EVALUATION.md](docs/TRACKING_LATENCY_DR_EVALUATION.md)). It was not replayed by that CI run. Archived benchmark measurements are simulation-only (`mujoco 3.17.0`); physical hardware transfer is unvalidated. See [PPO repair](docs/PPO_REPAIR.md) and [verification guide](docs/VERIFICATION.md).
 
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-3776AB?logo=python)](https://python.org)
@@ -13,7 +13,7 @@
 [![PPO repair CI](https://github.com/youseefahmed794/sim2real-robot-rl/actions/workflows/ppo.yml/badge.svg)](https://github.com/youseefahmed794/sim2real-robot-rl/actions/workflows/ppo.yml)
 [![Physics](https://img.shields.io/badge/Physics-MuJoCo%203.17-blue)](https://mujoco.org)
 
-A research prototype for quadruped locomotion simulation, analytical gait baselines, and PPO algorithm development. The current repair validates differentiable PPO updates on a controlled task and evaluates `TrackingTrotController`, discrete action latency, and held-out domain-randomization suites in MuJoCo. ROS 2 deployment and physical Sim-to-Real transfer remain planned work.
+A research prototype for quadruped locomotion simulation, analytical gait baselines, and PPO algorithm development. The current repair validates differentiable PPO updates on a controlled task and separately archives a MuJoCo evaluation of `TrackingTrotController`, discrete action latency, and five held-out perturbations plus the nominal reference. ROS 2 deployment and physical Sim-to-Real transfer remain planned work.
 
 Developed by **[Youseef Abdel Tawwab](https://github.com/youseefahmed794)** as part of the [Robotics & Embodied AI Graduate Portfolio Roadmap](https://github.com/youseefahmed794).
 
@@ -69,7 +69,7 @@ graph TD
     end
 
     subgraph Eval["Evaluation & Verification"]
-        SUITE["6 Held-Out Suites + Latency Sweep"]
+        SUITE["Nominal + 5 Held-Out Perturbations + Latency Sweep"]
         VIEW["Optional Live Viewer (scripts/live_baseline.py)"]
     end
 
@@ -95,8 +95,8 @@ Development is structured into daily verified milestones:
 | **Day 2** | **Gymnasium Locomotion Env** | 🚀 **Completed** | 48-dim state, 12-dim action, multi-reward decomposition, terrain generator |
 | **Day 3** | **PPO Policy & Rollout Buffer** | 🚀 **Completed** | Actor-Critic networks, vectorized GAE buffer, clipped surrogate loss |
 | **Day 4** | **Native MuJoCo Physics & Domain Randomization** | 🚀 **Completed** | Official `mujoco` 3.17 engine, standing equilibrium, mass/friction randomization, latency queue |
-| **Day 5** | **Tracking Trot & Seeded 3-Axis Evaluation** | ✅ **Verified in MuJoCo** | Onboard `TrackingTrotController`, `0–40 ms` latency sweep, 6-suite DR benchmark ([report](docs/TRACKING_LATENCY_DR_EVALUATION.md)) |
-| **Day 6** | **Algorithm & Protocol Verification** | ✅ **114 Tests Passing** | PyTorch PPO repair, time-limit bootstrap, 4-axis DR parity, contextual-bandit gate ([guide](docs/VERIFICATION.md)) |
+| **Day 5** | **Tracking Trot & Seeded 3-Axis Evaluation** | ✅ **Archived MuJoCo study** | Onboard `TrackingTrotController`, `0–40 ms` latency sweep, nominal + five perturbation suites ([report](docs/TRACKING_LATENCY_DR_EVALUATION.md)) |
+| **Day 6** | **Algorithm & Protocol Verification** | ✅ **122 tests (bounded CI)** | PyTorch PPO repair, time-limit bootstrap, vector GAE input contract, 4-axis DR parity, contextual-bandit gate ([guide](docs/VERIFICATION.md)) |
 | **Day 7** | **ROS 2 Real-Time Inference** | ⏳ Planned | ROS 2 Jazzy node, real-time loop, TorchScript/ONNX export |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for detailed architectural specifications.
@@ -137,7 +137,9 @@ All evaluations follow [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`co
 - **High Latency** (Held-out): $40\,\text{ms}$ / $5$-step action delay ($> 10\,\text{ms}$ training max).
 - **Strong Push** (Held-out): $30\,\text{N}$ periodic impulse ($> 15\,\text{N}$ training max).
 
-### Held-Out Domain-Randomization Summary (`4.0 s` Suites, Mean ± Std Across Seeds)
+### Archived Domain-Randomization Evaluation (`4.0 s` Suites, Mean ± Std Across Seeds)
+
+The six suites comprise the in-distribution nominal reference and five held-out perturbations. Here `Surv` is **task-progress survival**, not simply absence of a fall: in these fixed forward-command suites it requires no torso/body ground contact and at least 0.5 m forward progress. `Fall` is a separate measure. The PPO policies' `Surv 0%` with `Fall 0%` indicates that upright standing did not satisfy the progress criterion, not universal falls. The table remains the archived benchmark; the latest bounded CI did not rerun it.
 
 | Suite | Legacy Trot (`1.5 Hz`) | Tracking Trot (Onboard Gyro) | PPO Nominal (`3 seeds`, `50k` steps) | PPO + DR (`3 seeds`, `50k` steps) |
 |---|---|---|---|---|
@@ -149,9 +151,9 @@ All evaluations follow [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`co
 | **strong_push** ($30\,\text{N}$) | Surv `100%` \| `+0.96 m` \| RMSE `0.314` | **Surv `100%` \| `+1.85 m` \| RMSE `0.151`** | Surv `0%` (Fall `0%`) \| `+0.05±0.07 m` \| RMSE `0.612±0.159` | Surv `0%` (Fall `0%`) \| `-0.02±0.02 m` \| RMSE `0.509±0.006` |
 
 ### Key Technical Findings & Honest Limitations
-1. **Onboard Tracking Trot Calibration (`20 s` Rollouts)**: Adding `0.125`-cycle stride phase-lead and onboard gyro/gravity heading integration (`TrackingTrotController`) reduces `0.50 m/s` body-velocity RMSE from `0.320` to `0.079 m/s` (MAE `0.250 -> 0.049 m/s`) and lateral drift from `2.624 m` to `0.009 m` (`+10.07 m` travel, `0` falls), while eliminating high-friction scuff failures (`60% -> 100%` survival) and settling to `0.0001 m/s` on a mid-run stop command.
+1. **Onboard Tracking Trot Calibration (`20 s` Rollouts)**: Adding `0.125`-cycle stride phase-lead and onboard gyro/gravity heading integration (`TrackingTrotController`) reduces `0.50 m/s` body-velocity RMSE from `0.320` to `0.079 m/s` (MAE `0.250 -> 0.049 m/s`) and lateral drift from `2.624 m` to `0.009 m` (`+10.07 m` travel, `0` falls), while increasing high-friction task-progress survival from `60%` to `100%` in the archived suite and settling to `0.0001 m/s` on a mid-run stop command.
 2. **Action-Latency Sensitivity (`0–40 ms`)**: Across `0, 8, 16, 24, 32, 40 ms` (`0..5` discrete control steps), `TrackingTrotController` maintains `100%` survival with smooth RMSE growth (`0.148 -> 0.164 m/s`).
-3. **Bounded `50k`-Step From-Scratch PPO Diagnosis**: All 6 PPO seeds execute `2,456–2,935` verified Adam updates (returns climbing to `+150.8..+509.0`). At `50,000` transitions/seed from random initialization, 12-DoF from-scratch PPO converges to a **conservative upright standing local optimum** (`0.0%` fall rate across every suite, `< 0.50 m` displacement). Domain Randomization (`PPO + DR`) measurably tightens standing balance (`0.004 m/s` standing MAE, `5.40°` peak yaw) and `40 ms` delay stability (`-0.02±0.01 m` vs `-0.18±0.37 m` drift), whereas agile RL velocity tracking requires multi-million-step parallel budgets or residual control over `TrackingTrotController`.
+3. **Bounded `50k`-Step From-Scratch PPO Diagnosis**: All 6 PPO seeds execute `2,456–2,935` verified Adam updates (returns climbing to `+150.8..+509.0`). At `50,000` transitions/seed from random initialization, 12-DoF from-scratch PPO converges to a **conservative upright standing local optimum** (`0.0%` fall rate across every suite, `< 0.50 m` displacement). In these bounded archived runs, `PPO + DR` showed lower standing error (`0.004 m/s` standing MAE, `5.40°` peak yaw) and less `40 ms` delay drift (`-0.02±0.01 m` vs `-0.18±0.37 m`). These are descriptive simulation observations, not a statistical or hardware transfer claim. Larger training budgets or residual RL are possible follow-up experiments; their necessity, sufficiency and resulting locomotion performance are unverified.
 4. **Hardware Gap**: Real hardware introduces gear backlash, thermal derating, IMU bias drift, and voltage sag not modeled here.
 
 ---
@@ -166,7 +168,7 @@ python3 scripts/prove_ppo_learning.py --output "$REPLAY_DIR/learning-gate"
 printf 'Verification evidence directory: %s\n' "$REPLAY_DIR"
 ```
 
-This is the bounded verification path, not the full six-seed training benchmark. For an optional, compute-intensive reproducibility run that preserves the tracked evidence, follow [the full benchmark instructions](docs/VERIFICATION.md#2-reproduction-commands). Do not pass `--update-ablation` or omit the explicit output paths unless intentionally regenerating the tracked archival files for a separately reviewed result.
+This is the bounded verification path, not the full six-seed training benchmark. For an optional, compute-intensive reproducibility run that preserves the tracked evidence, follow [the full benchmark instructions](docs/VERIFICATION.md#2-reproduction-commands). Do not pass `--update-ablation` or omit the explicit output paths unless intentionally regenerating the tracked archival files for a separately reviewed result. The historical report contains a reproduction command without those paths; treat it as a preserved record rather than running it directly. Use the current verification guide's non-destructive command instead.
 
 Optional interactive live viewer for the classical `TrackingTrotController` baseline (requires a display): `scripts/live_baseline.py` (archived demo release: [`demo-cloud-simulation-2026-12`](https://github.com/youseefahmed794/sim2real-robot-rl/releases/tag/demo-cloud-simulation-2026-12)).
 
