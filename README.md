@@ -161,9 +161,12 @@ All evaluations follow [`configs/dr_train.yaml`](configs/dr_train.yaml) and [`co
 ```bash
 pip install -r requirements.txt
 pytest -v test/
-python3 scripts/prove_ppo_learning.py --output /tmp/ppo-learning-gate
-python3 scripts/evaluate_tracking_latency_dr.py --update-ablation
+REPLAY_DIR="$(mktemp -d)"
+python3 scripts/prove_ppo_learning.py --output "$REPLAY_DIR/learning-gate"
+printf 'Verification evidence directory: %s\n' "$REPLAY_DIR"
 ```
+
+This is the bounded verification path, not the full six-seed training benchmark. For an optional, compute-intensive reproducibility run that preserves the tracked evidence, follow [the full benchmark instructions](docs/VERIFICATION.md#2-reproduction-commands). Do not pass `--update-ablation` or omit the explicit output paths unless intentionally regenerating the tracked archival files for a separately reviewed result.
 
 Optional interactive live viewer for the classical `TrackingTrotController` baseline (requires a display): `scripts/live_baseline.py` (archived demo release: [`demo-cloud-simulation-2026-12`](https://github.com/youseefahmed794/sim2real-robot-rl/releases/tag/demo-cloud-simulation-2026-12)).
 
